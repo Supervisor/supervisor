@@ -886,14 +886,17 @@ class encrypted_dictionary_authorizer:
         self.dict = dict
 
     def authorize(self, auth_info):
+        import hmac
+        if len(auth_info) != 2:
+            return False
         username, password = auth_info
         if username in self.dict:
             stored_password = self.dict[username]
             if stored_password.startswith('{SHA}'):
                 password_hash = sha1(as_bytes(password)).hexdigest()
-                return stored_password[5:] == password_hash
+                return hmac.compare_digest(as_bytes(stored_password[5:]), as_bytes(password_hash))
             else:
-                return stored_password == password
+                return hmac.compare_digest(as_bytes(stored_password), as_bytes(password))
         else:
             return False
 

@@ -57,6 +57,10 @@ class auth_handler:
                     sys.stderr.write('malformed authorization info <%s>\n' % cookie)
                     request.error (400)
                     return
+                if ':' not in decoded:
+                    sys.stderr.write('malformed authorization info <%s>\n' % cookie)
+                    request.error (400)
+                    return
                 auth_info = decoded.split(':', 1)
                 if self.authorizer.authorize (auth_info):
                     self.pass_count.increment()
