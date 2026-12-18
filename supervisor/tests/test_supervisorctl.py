@@ -259,6 +259,15 @@ class ControllerTests(unittest.TestCase):
         result = controller.complete('', 1, line='bad ')
         self.assertEqual(result, None)
 
+    def test_complete_help_substring_action_uncompletable(self):
+        options = DummyClientOptions()
+        controller = self._makeOne(options)
+        controller.stdout = StringIO()
+        controller.vocab = ['help', 'start']
+        for bad_line in ('h ', 'he ', 'el ', 'p '):
+            result = controller.complete('', 0, line=bad_line)
+            self.assertEqual(result, None)
+
     def test_complete_help_empty(self):
         options = DummyClientOptions()
         controller = self._makeOne(options)
