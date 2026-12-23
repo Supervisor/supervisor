@@ -428,6 +428,54 @@ class DeferringHttpRequestTests(unittest.TestCase):
         inst.done()
         self.assertTrue(channel.closed)
 
+class HttpChannelHeaderLimitTests(unittest.TestCase):
+    def _makeOne(self):
+        from supervisor.medusa import http_server
+
+        class DummyChannel(http_server.http_channel):
+            def __init__(self):
+                self.in_buffer = b''
+                self.current_request = None
+                self.rejected = False
+                self.pushed = []
+                self.closed = False
+                self.terminator = b'\r\n\r\n'
+
+            def push(self, data):
+                self.pushed.append(data)
+
+            def close_when_done(self):
+                self.closed = True
+
+        return DummyChannel()
+
+    def test_accepts_header_at_limit(self):
+        channel = self._makeOne()
+        data = b'a' * channel.max_header_size
+        channel.collect_incoming_data(data)
+        self.assertEqual(channel.in_buffer, data)
+        self.assertEqual(channel.pushed, [])
+        self.assertFalse(channel.rejected)
+
+    def test_rejects_oversized_header(self):
+        channel = self._makeOne()
+        channel.collect_incoming_data(b'a' * channel.max_header_size)
+        channel.collect_incoming_data(b'b')
+        self.assertEqual(channel.in_buffer, b'')
+        self.assertTrue(channel.rejected)
+        self.assertTrue(channel.closed)
+        self.assertIsNone(channel.terminator)
+        self.assertEqual(len(channel.pushed), 1)
+        response = channel.pushed[0]
+        self.assertTrue(response.startswith(b'HTTP/1.1 431 '))
+        header, body = response.split(b'\r\n\r\n', 1)
+        self.assertIn(b'Connection: close\r\n', header)
+        self.assertIn(b'Content-Length: %d\r\n' % len(body), header + b'\r\n')
+        channel.collect_incoming_data(b'c')
+        channel.found_terminator()
+        self.assertEqual(channel.in_buffer, b'')
+        self.assertEqual(len(channel.pushed), 1)
+
 class DeferringHttpChannelTests(unittest.TestCase):
     def _getTargetClass(self):
         from supervisor.http import deferring_http_channel

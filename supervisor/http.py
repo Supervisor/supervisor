@@ -389,6 +389,8 @@ class deferring_http_channel(http_server.http_channel):
         """ We only override this to use 'deferring_http_request' class
         instead of the normal http_request class; it sucks to need to override
         this """
+        if self.rejected:
+            return
         if self.current_request:
             self.current_request.found_terminator()
         else:
