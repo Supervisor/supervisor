@@ -22,6 +22,7 @@ from supervisor.medusa.xmlrpc_handler import xmlrpc_handler
 from supervisor.medusa import producers
 
 from supervisor.http import NOT_DONE_YET
+from supervisor.http import is_cross_origin_request
 
 class Faults:
     UNKNOWN_METHOD = 1
@@ -370,6 +371,12 @@ class supervisor_xmlrpc_handler(xmlrpc_handler):
 
     def match(self, request):
         return request.uri.startswith(self.path)
+
+    def handle_request(self, request):
+        if request.command == 'POST' and is_cross_origin_request(request):
+            request.error(403)
+            return
+        xmlrpc_handler.handle_request(self, request)
 
     def continue_request(self, data, request):
         logger = self.supervisord.options.logger

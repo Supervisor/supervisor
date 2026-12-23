@@ -20,6 +20,7 @@ from supervisor.medusa.xmlrpc_handler import collector
 
 from supervisor.process import ProcessStates
 from supervisor.http import NOT_DONE_YET
+from supervisor.http import is_cross_origin_request
 
 from supervisor.options import VERSION
 from supervisor.options import make_namespec
@@ -242,22 +243,22 @@ class StatusView(MeldView):
                                                  process.config.name))
         start = {
             'name': 'Start',
-            'href': 'index.html?processname=%s&amp;action=start' % processname,
+            'action': 'start',
             'target': None,
         }
         restart = {
             'name': 'Restart',
-            'href': 'index.html?processname=%s&amp;action=restart' % processname,
+            'action': 'restart',
             'target': None,
         }
         stop = {
             'name': 'Stop',
-            'href': 'index.html?processname=%s&amp;action=stop' % processname,
+            'action': 'stop',
             'target': None,
         }
         clearlog = {
             'name': 'Clear Log',
-            'href': 'index.html?processname=%s&amp;action=clearlog' % processname,
+            'action': 'clearlog',
             'target': None,
         }
         tailf_stdout = {
@@ -541,9 +542,20 @@ class StatusView(MeldView):
 
                 for li_element, actionitem in actionitem_td.repeat(actions):
                     anchor = li_element.findmeld('actionitem_anchor')
+                    form = li_element.findmeld('actionitem_form')
                     if actionitem is None:
                         anchor.attrib['class'] = 'hidden'
+                        form.attrib['class'] = 'hidden'
+                    elif actionitem.get('action'):
+                        anchor.attrib['class'] = 'hidden'
+                        li_element.findmeld('actionitem_processname').attributes(
+                            value=make_namespec(item['group'], item['name']))
+                        li_element.findmeld('actionitem_action').attributes(
+                            value=actionitem['action'])
+                        button = li_element.findmeld('actionitem_button')
+                        button.content(actionitem['name'])
                     else:
+                        form.attrib['class'] = 'hidden'
                         anchor.attributes(href=actionitem['href'],
                                           name=actionitem['name'])
                         anchor.content(actionitem['name'])
@@ -610,8 +622,19 @@ class supervisor_ui_handler:
 
     def handle_request(self, request):
         if request.command == 'POST':
+            if is_cross_origin_request(request):
+                request.error(403)
+                return
             request.collector = collector(self, request)
         else:
+            path, params, query, fragment = request.split_uri()
+            query = query or ''
+            if query.startswith('?'):
+                query = query[1:]
+            if 'action' in urlparse.parse_qs(query):
+                request['Allow'] = 'POST'
+                request.error(405)
+                return
             self.continue_request('', request)
 
     def continue_request (self, data, request):

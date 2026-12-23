@@ -88,6 +88,49 @@ class UIHandlerTests(unittest.TestCase):
         handler = self._getTargetClass()(supervisord)
         return handler
 
+    def test_handle_request_get_action_rejected(self):
+        request = DummyRequest('/index.html', [], '?action=stopall', '',
+                               {'PATH_INFO': '/index.html'})
+        handler = self._makeOne()
+        handler.handle_request(request)
+        self.assertEqual(request._error, 405)
+        self.assertEqual(request.headers.get('Allow'), 'POST')
+        self.assertTrue(request.channel.producer is None)
+
+    def test_handle_request_post_cross_origin_rejected(self):
+        for headers in (
+            ['Origin: http://evil.example', 'Host: localhost:9001'],
+            ['Sec-Fetch-Site: cross-site', 'Host: localhost:9001'],
+            ['Origin: http://localhost:9002', 'Host: localhost:9001'],
+        ):
+            request = DummyRequest('/index.html', [], '', '',
+                                   {'PATH_INFO': '/index.html'})
+            request.command = 'POST'
+            request.header = [
+                'Content-Type: application/x-www-form-urlencoded',
+                'Content-Length: 13',
+            ] + headers
+            handler = self._makeOne()
+            handler.handle_request(request)
+            self.assertEqual(request._error, 403)
+            self.assertTrue(request.channel.producer is None)
+            self.assertFalse(hasattr(request, 'collector'))
+
+    def test_handle_request_post_same_origin_allowed(self):
+        request = DummyRequest('/index.html', [], '', '',
+                               {'PATH_INFO': '/index.html'})
+        request.command = 'POST'
+        request.header = [
+            'Content-Type: application/x-www-form-urlencoded',
+            'Content-Length: 13',
+            'Origin: http://localhost:9001',
+            'Host: localhost:9001',
+        ]
+        handler = self._makeOne()
+        handler.handle_request(request)
+        self.assertIsNone(request._error)
+        self.assertTrue(hasattr(request, 'collector'))
+
     def test_handle_request_no_view_method(self):
         request = DummyRequest('/foo.css', [], '', '', {'PATH_INFO':'/foo.css'})
         handler = self._makeOne()
@@ -151,6 +194,68 @@ class StatusViewTests(unittest.TestCase):
         context.form = {}
         view = self._makeOne(context)
         self.assertRaises(ValueError, view.make_callback, 'process', None)
+
+    def test_actions_for_process_use_post_actions(self):
+        from supervisor.process import ProcessStates
+
+        class Config:
+            name = 'proc'
+
+        class GroupConfig:
+            name = 'group'
+
+        class Group:
+            config = GroupConfig()
+
+        class Process:
+            config = Config()
+            group = Group()
+
+            def get_state(self):
+                return ProcessStates.RUNNING
+
+        context = DummyContext()
+        context.template = 'ui/status.html'
+        view = self._makeOne(context)
+        actions = view.actions_for_process(Process())
+        by_name = dict((a['name'], a) for a in actions if a is not None)
+        for name, action in (('Restart', 'restart'), ('Stop', 'stop'),
+                             ('Clear Log', 'clearlog')):
+            self.assertEqual(by_name[name]['action'], action)
+            self.assertNotIn('href', by_name[name])
+        self.assertEqual(by_name['Tail -f Stdout']['href'],
+                         'logtail/group%3Aproc')
+        self.assertEqual(by_name['Tail -f Stderr']['href'],
+                         'logtail/group%3Aproc/stderr')
+
+    def test_render_actions_are_post_forms(self):
+        from supervisor.tests.base import DummyOptions
+        from supervisor.tests.base import DummyPConfig
+        from supervisor.tests.base import PopulatedDummySupervisor
+        from supervisor.tests.base import DummyRequest
+
+        options = DummyOptions()
+        pconfig = DummyPConfig(options, 'proc', '/bin/proc')
+        supervisor = PopulatedDummySupervisor(options, 'group', pconfig)
+        group = supervisor.process_groups['group']
+        group.processes['proc'].group = group
+        context = DummyContext()
+        context.supervisord = supervisor
+        context.template = 'ui/status.html'
+        context.request = DummyRequest(
+            '/index.html', [], '', '', {'PATH_INFO': '/index.html'})
+        context.form = {}
+        context.response = {}
+        view = self._makeOne(context)
+        data = view.render()
+        self.assertTrue(data.startswith('<!DOCTYPE html PUBLIC'), data)
+        self.assertIn('action="index.html"', data)
+        self.assertIn('method="post"', data)
+        self.assertIn('name="action"', data)
+        self.assertIn('value="restart"', data)
+        self.assertIn('name="processname"', data)
+        self.assertIn('value="group:proc"', data)
+        self.assertIn('logtail/group%3Aproc', data)
 
     def test_render_noaction(self):
         context = DummyContext()

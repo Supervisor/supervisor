@@ -808,6 +808,19 @@ def get_header (head_reg, lines, group=1):
             return m.group (group)
     return ''
 
+def get_request_header (request, name):
+    """Return a request header value, or None when it is absent."""
+    get_header_method = getattr(request, 'get_header', None)
+    if get_header_method is not None:
+        return get_header_method(name)
+    prefix = name.lower() + ':'
+    for line in request.header:
+        if line.lower().startswith(prefix):
+            value = line[len(prefix):].strip()
+            if value:
+                return value
+    return None
+
 def get_header_match (head_reg, lines):
     for line in lines:
         m = head_reg.match (line)

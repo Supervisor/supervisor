@@ -78,6 +78,62 @@ class XMLRPCHandlerTests(unittest.TestCase):
         self.assertEqual(handler.match(DummyRequest2('/RPC2')), True)
         self.assertEqual(handler.match(DummyRequest2('/nope')), False)
 
+    def test_handle_request_rejects_browser_form_content_types(self):
+        for content_type in ('application/x-www-form-urlencoded',
+                             'multipart/form-data', 'text/plain',
+                             'application/x-www-form-urlencoded; charset=utf-8'):
+            supervisor = DummySupervisor()
+            subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+            handler = self._makeOne(supervisor, subinterfaces)
+            request = DummyRequest('/RPC2', None, None, None)
+            request.command = 'POST'
+            request.header = ['Content-Type: %s' % content_type]
+            handler.handle_request(request)
+            self.assertEqual(request._error, 415)
+            self.assertFalse(hasattr(request, 'collector'))
+
+    def test_handle_request_accepts_xml_content_type(self):
+        supervisor = DummySupervisor()
+        subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+        handler = self._makeOne(supervisor, subinterfaces)
+        request = DummyRequest('/RPC2', None, None, None)
+        request.command = 'POST'
+        request.header = ['Content-Type: text/xml', 'Content-Length: 123']
+        handler.handle_request(request)
+        self.assertIsNone(request._error)
+        self.assertTrue(hasattr(request, 'collector'))
+
+    def test_handle_request_rejects_cross_origin(self):
+        for headers in (
+            ['Origin: http://evil.example', 'Host: localhost:9001'],
+            ['Sec-Fetch-Site: cross-site', 'Host: localhost:9001'],
+            ['Origin: http://localhost:9002', 'Host: localhost:9001'],
+        ):
+            supervisor = DummySupervisor()
+            subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+            handler = self._makeOne(supervisor, subinterfaces)
+            request = DummyRequest('/RPC2', None, None, None)
+            request.command = 'POST'
+            request.header = ['Content-Type: text/xml', 'Content-Length: 123'] + headers
+            handler.handle_request(request)
+            self.assertEqual(request._error, 403)
+            self.assertFalse(hasattr(request, 'collector'))
+
+    def test_handle_request_accepts_same_origin(self):
+        for headers in (
+            ['Origin: http://localhost:9001', 'Host: localhost:9001'],
+            ['Sec-Fetch-Site: same-origin', 'Host: localhost:9001'],
+        ):
+            supervisor = DummySupervisor()
+            subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+            handler = self._makeOne(supervisor, subinterfaces)
+            request = DummyRequest('/RPC2', None, None, None)
+            request.command = 'POST'
+            request.header = ['Content-Type: text/xml', 'Content-Length: 123'] + headers
+            handler.handle_request(request)
+            self.assertIsNone(request._error)
+            self.assertTrue(hasattr(request, 'collector'))
+
     def test_continue_request_nosuchmethod(self):
         supervisor = DummySupervisor()
         subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]

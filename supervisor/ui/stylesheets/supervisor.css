@@ -137,6 +137,20 @@ html, body {
   background: #ffffff;
 }
 
+#buttons form, .action li form {
+  display: inline;
+  margin: 0;
+}
+#buttons button, .action li button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-transform: inherit;
+}
+
 table {
   width: 100%;
   border: 1px solid #919191;
