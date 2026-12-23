@@ -433,6 +433,7 @@ class http_request:
             413: "Request Entity Too Large",
             414: "Request-URI Too Large",
             415: "Unsupported Media Type",
+            431: "Request Header Fields Too Large",
             500: "Internal Server Error",
             501: "Not Implemented",
             502: "Bad Gateway",
@@ -471,6 +472,11 @@ class http_channel (asynchat.async_chat):
     current_request = None
     channel_counter = counter()
 
+    # Limit header buffering before a request object exists. Larger headers
+    # are rejected with 431 and the connection is closed.
+    max_header_size = 65536
+    rejected = False
+
     def __init__ (self, server, conn, addr):
         self.channel_number = http_channel.channel_counter.increment()
         self.request_counter = counter()
@@ -479,6 +485,7 @@ class http_channel (asynchat.async_chat):
         self.addr = addr
         self.set_terminator (b'\r\n\r\n')
         self.in_buffer = b''
+        self.rejected = False
         self.creation_time = int (time.time())
         self.last_used = self.creation_time
         self.check_maintenance()
@@ -556,11 +563,37 @@ class http_channel (asynchat.async_chat):
         if self.current_request:
             # we are receiving data (probably POST data) for a request
             self.current_request.collect_incoming_data (data)
-        else:
+        elif not self.rejected:
             # we are receiving header (request) data
+            if len(self.in_buffer) + len(data) > self.max_header_size:
+                self.reject_request(431)
+                return
             self.in_buffer = self.in_buffer + data
 
+    def reject_request (self, code):
+        self.rejected = True
+        self.in_buffer = b''
+        self.set_terminator (None)
+        message = http_request.responses.get(code, 'Error')
+        body = as_bytes(
+            http_request.DEFAULT_ERROR_MESSAGE % {
+                'code': code,
+                'message': message,
+                }
+            )
+        header = as_bytes(
+            'HTTP/1.1 %d %s\r\n'
+            'Connection: close\r\n'
+            'Content-Type: text/html\r\n'
+            'Content-Length: %d\r\n'
+            '\r\n' % (code, message, len(body))
+            )
+        self.push (header + body)
+        self.close_when_done()
+
     def found_terminator (self):
+        if self.rejected:
+            return
         if self.current_request:
             self.current_request.found_terminator()
         else:
