@@ -470,7 +470,8 @@ class HttpChannelHeaderLimitTests(unittest.TestCase):
         self.assertTrue(response.startswith(b'HTTP/1.1 431 '))
         header, body = response.split(b'\r\n\r\n', 1)
         self.assertIn(b'Connection: close\r\n', header)
-        self.assertIn(b'Content-Length: %d\r\n' % len(body), header + b'\r\n')
+        self.assertIn(b'Content-Length: ' + str(len(body)).encode('ascii') + b'\r\n',
+                      header + b'\r\n')
         channel.collect_incoming_data(b'c')
         channel.found_terminator()
         self.assertEqual(channel.in_buffer, b'')
