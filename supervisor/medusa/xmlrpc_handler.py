@@ -17,12 +17,6 @@ except:
 
 import sys
 
-BROWSER_FORM_CONTENT_TYPES = frozenset([
-    'application/x-www-form-urlencoded',
-    'multipart/form-data',
-    'text/plain',
-])
-
 class xmlrpc_handler:
 
     def match (self, request):
@@ -34,11 +28,6 @@ class xmlrpc_handler:
 
     def handle_request (self, request):
         if request.command == 'POST':
-            content_type = http_server.get_request_header(request, 'content-type')
-            media_type = (content_type or '').split(';', 1)[0].strip().lower()
-            if media_type in BROWSER_FORM_CONTENT_TYPES:
-                request.error (415)
-                return
             request.collector = collector (self, request)
         else:
             request.error (400)
