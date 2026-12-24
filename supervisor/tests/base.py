@@ -650,6 +650,13 @@ class DummyRequest(object):
     def split_uri(self):
         return self.args
 
+    def get_header(self, header):
+        prefix = header.lower() + ':'
+        for line in self.header:
+            if line.lower().startswith(prefix):
+                return line[len(prefix):].strip()
+        return None
+
     def error(self, code):
         self._error = code
 
