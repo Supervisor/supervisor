@@ -28,6 +28,11 @@ class xmlrpc_handler:
 
     def handle_request (self, request):
         if request.command == 'POST':
+            content_type = request.get_header('content-type')
+            media_type = (content_type or '').split(';', 1)[0].strip().lower()
+            if media_type != 'text/xml':
+                request.error (415)
+                return
             request.collector = collector (self, request)
         else:
             request.error (400)

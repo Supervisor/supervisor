@@ -78,6 +78,36 @@ class XMLRPCHandlerTests(unittest.TestCase):
         self.assertEqual(handler.match(DummyRequest2('/RPC2')), True)
         self.assertEqual(handler.match(DummyRequest2('/nope')), False)
 
+    def test_handle_request_rejects_non_text_xml_content_type(self):
+        for content_type in ('application/x-www-form-urlencoded',
+                             'multipart/form-data', 'text/plain',
+                             'application/json', 'text/xml-unexpected',
+                             None):
+            supervisor = DummySupervisor()
+            subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+            handler = self._makeOne(supervisor, subinterfaces)
+            request = DummyRequest('/RPC2', None, None, None)
+            request.command = 'POST'
+            if content_type is not None:
+                request.header = ['Content-Type: %s' % content_type]
+            handler.handle_request(request)
+            self.assertEqual(request._error, 415)
+            self.assertFalse(hasattr(request, 'collector'))
+
+    def test_handle_request_accepts_text_xml_content_type(self):
+        for content_type in ('text/xml', 'TEXT/XML',
+                             'text/xml; charset=utf-8'):
+            supervisor = DummySupervisor()
+            subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
+            handler = self._makeOne(supervisor, subinterfaces)
+            request = DummyRequest('/RPC2', None, None, None)
+            request.command = 'POST'
+            request.header = ['Content-Type: %s' % content_type,
+                              'Content-Length: 123']
+            handler.handle_request(request)
+            self.assertIsNone(request._error)
+            self.assertTrue(hasattr(request, 'collector'))
+
     def test_continue_request_nosuchmethod(self):
         supervisor = DummySupervisor()
         subinterfaces = [('supervisor', DummySupervisorRPCNamespace())]
