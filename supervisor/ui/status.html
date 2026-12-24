@@ -17,39 +17,57 @@
   <div meld:id="content">
     <div class="hidden" meld:id="statusmessage">#</div>
 
-    <form meld:id="form" action="index.html" method="post">
-      <ul id="buttons" class="clr">
-        <li class="action-button"><a href="index.html?action=refresh">Refresh</a></li>
-        <li class="action-button"><a href="index.html?action=restartall">Restart All</a></li>
-        <li class="action-button"><a href="index.html?action=stopall">Stop All</a></li>
-      </ul>
+    <ul id="buttons" class="clr">
+      <li class="action-button">
+        <form action="index.html" method="post">
+          <input type="hidden" name="action" value="refresh" />
+          <button type="submit">Refresh</button>
+        </form>
+      </li>
+      <li class="action-button">
+        <form action="index.html" method="post">
+          <input type="hidden" name="action" value="restartall" />
+          <button type="submit">Restart All</button>
+        </form>
+      </li>
+      <li class="action-button">
+        <form action="index.html" method="post">
+          <input type="hidden" name="action" value="stopall" />
+          <button type="submit">Stop All</button>
+        </form>
+      </li>
+    </ul>
 
-      <table cellspacing="0" meld:id="statustable">
-        <thead>
-        <tr>
-          <th class="state">State</th>
-          <th class="desc">Description</th>
-          <th class="name">Name</th>
-          <th class="action">Action</th>
+    <table cellspacing="0" meld:id="statustable">
+      <thead>
+      <tr>
+        <th class="state">State</th>
+        <th class="desc">Description</th>
+        <th class="name">Name</th>
+        <th class="action">Action</th>
+      </tr>
+      </thead>
+
+      <tbody meld:id="tbody">
+        <tr meld:id="tr" class="">
+          <td meld:id="status_td" class="status"><span meld:id="status_text" class="statusnominal">nominal</span></td>
+          <td meld:id="info_td"><span meld:id="info_text">Info</span></td>
+          <td meld:id="name_td"><a href="#" meld:id="name_anchor" target="_blank">Name</a></td>
+          <td meld:id="action_td" class="action">
+            <ul>
+              <li meld:id="actionitem_td">
+                <a href="#" name="#" meld:id="actionitem_anchor">Action</a>
+                <form action="index.html" method="post" meld:id="actionitem_form">
+                  <input type="hidden" name="processname" value="" meld:id="actionitem_processname" />
+                  <input type="hidden" name="action" value="" meld:id="actionitem_action" />
+                  <button type="submit" meld:id="actionitem_button">Action</button>
+                </form>
+              </li>
+            </ul>
+          </td>
         </tr>
-        </thead>
-
-        <tbody meld:id="tbody">
-          <tr meld:id="tr" class="">
-            <td meld:id="status_td" class="status"><span meld:id="status_text" class="statusnominal">nominal</span></td>
-            <td meld:id="info_td"><span meld:id="info_text">Info</span></td>
-            <td meld:id="name_td"><a href="#" meld:id="name_anchor" target="_blank">Name</a></td>
-            <td meld:id="action_td" class="action">
-              <ul>
-                <li meld:id="actionitem_td">
-                  <a href="#" name="#" meld:id="actionitem_anchor">Action</a>
-                </li>
-              </ul>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </form>
+      </tbody>
+    </table>
 
   </div>
 

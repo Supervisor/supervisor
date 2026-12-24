@@ -13,6 +13,7 @@ except ImportError:  # Windows
     import getpass as pwd
 
 from supervisor.compat import urllib
+from supervisor.compat import urlparse
 from supervisor.compat import sha1
 from supervisor.compat import as_bytes
 from supervisor.compat import as_string
@@ -27,6 +28,41 @@ from supervisor.medusa.auth_handler import auth_handler
 
 class NOT_DONE_YET:
     pass
+
+def is_cross_origin_request(request):
+    """Return True when browser headers show a cross-origin request."""
+    origin = http_server.get_request_header(request, 'origin')
+    if origin:
+        if origin == 'null':
+            return True
+        host = http_server.get_request_header(request, 'host')
+        if not host:
+            return True
+        try:
+            origin_parts = urlparse.urlsplit(origin)
+            origin_host = origin_parts.hostname
+            origin_port = origin_parts.port
+            host_parts = urlparse.urlsplit('//' + host.strip())
+            host_name = host_parts.hostname
+            host_port = host_parts.port
+        except ValueError:
+            return True
+        if (origin_parts.scheme not in ('http', 'https') or
+                not origin_host or not host_name):
+            return True
+        if origin_host.lower() != host_name.lower():
+            return True
+        default_ports = {'http': 80, 'https': 443}
+        if origin_port is None:
+            origin_port = default_ports[origin_parts.scheme]
+        if host_port is None:
+            host_port = default_ports[origin_parts.scheme]
+        if origin_port != host_port:
+            return True
+    sec_fetch_site = http_server.get_request_header(request, 'sec-fetch-site')
+    if sec_fetch_site and sec_fetch_site.lower() not in ('same-origin', 'none'):
+        return True
+    return False
 
 class deferring_chunked_producer:
     """A producer that implements the 'chunked' transfer coding for HTTP/1.1.
